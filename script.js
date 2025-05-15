@@ -1,4 +1,5 @@
 
+
 const firebaseConfig = {
   apiKey: "AIzaSyBhkufWq0wExfPVcMrWEM9YNqEQ2FfO4g0",
   authDomain: "mini-data-mang.firebaseapp.com",
@@ -90,6 +91,15 @@ let activeFilters = {
   voltageMax: undefined,
   sort: "newest",
 }
+
+// Settings variables
+let dataUpdateInterval = 3000 // Default: 3 seconds
+const voltageMin = 200
+const voltageMax = 240
+const currentMin = 5
+const currentMax = 15
+const dataPointsGenerated = 0
+let updateIntervalId = null
 
 // Theme Toggle
 function toggleTheme() {
@@ -522,8 +532,8 @@ function parseTime(timeStr) {
 // Generate Random Data
 function generateRandomData() {
   return {
-    Voltage: Math.floor(Math.random() * (240 - 200) + 200),
-    Current: Math.floor(Math.random() * (15 - 5) + 5),
+    Voltage: Math.floor(Math.random() * (voltageMax - voltageMin + 1) + voltageMin),
+    Current: Math.floor(Math.random() * (currentMax - currentMin + 1) + currentMin),
     Power: 0,
   }
 }
@@ -552,6 +562,60 @@ function storeDataLog(voltage, current, power) {
     })
 }
 
+// Update Settings
+function updateSettings() {
+  const newInterval = document.getElementById("time-interval").valueAsNumber
+
+  // Validate inputs
+  if (isNaN(newInterval) || newInterval < 1 || newInterval > 60) {
+    showSettingsFeedback("Interval must be between 1 and 60 seconds", "error")
+    return
+  }
+
+  // Update interval
+  if (dataUpdateInterval !== newInterval * 1000) {
+    dataUpdateInterval = newInterval * 1000
+
+    // Clear existing interval and set new one
+    if (updateIntervalId) {
+      clearInterval(updateIntervalId)
+    }
+    updateIntervalId = setInterval(updateFirebaseData, dataUpdateInterval)
+
+    // Update UI
+    document.getElementById("current-interval").textContent = `${newInterval} seconds`
+  }
+
+  showSettingsFeedback("Settings updated successfully", "success")
+}
+
+// Show Settings Feedback
+function showSettingsFeedback(message, type = "success") {
+  const feedbackEl = document.getElementById("settings-feedback")
+  if (feedbackEl) {
+    feedbackEl.textContent = message
+    feedbackEl.style.color = type === "error" ? "var(--danger-bg)" : "var(--accent-color)"
+
+    // Clear message after 3 seconds
+    setTimeout(() => {
+      feedbackEl.textContent = ""
+    }, 3000)
+  }
+}
+
+// Update Status Info
+function updateStatusInfo() {
+  const lastUpdateEl = document.getElementById("last-update-time")
+
+  if (lastUpdateEl) {
+    const now = new Date()
+    const hours = now.getHours().toString().padStart(2, "0")
+    const minutes = now.getMinutes().toString().padStart(2, "0")
+    const seconds = now.getSeconds().toString().padStart(2, "0")
+    lastUpdateEl.textContent = `${hours}:${minutes}:${seconds}`
+  }
+}
+
 // Update Firebase
 function updateFirebaseData() {
   try {
@@ -564,6 +628,9 @@ function updateFirebaseData() {
       .then(() => {
         console.log("Substation updated successfully")
         storeDataLog(data.Voltage, data.Current, data.Power)
+
+        // Update status info only (remove dataPointsGenerated increment)
+        updateStatusInfo()
       })
       .catch((error) => {
         console.error("Error updating Substation:", error)
@@ -574,7 +641,9 @@ function updateFirebaseData() {
     showError("screen1", "Error updating data. Check console.")
   }
 }
-setInterval(updateFirebaseData, 3000)
+
+// Start the initial interval
+updateIntervalId = setInterval(updateFirebaseData, dataUpdateInterval)
 
 // Screen Switching
 function showScreen(screenId) {
@@ -1038,6 +1107,18 @@ document.addEventListener("DOMContentLoaded", () => {
       console.warn("Clear all logs button not found")
     }
 
+    // Settings Screen
+    const applySettingsBtn = document.getElementById("apply-settings")
+    if (applySettingsBtn) {
+      applySettingsBtn.addEventListener("click", updateSettings)
+    } else {
+      console.warn("Apply settings button not found")
+    }
+
+    // Initialize settings inputs with current values
+    document.getElementById("time-interval").value = dataUpdateInterval / 1000
+    document.getElementById("current-interval").textContent = `${dataUpdateInterval / 1000} seconds`
+
     // Initial Actions
     console.log("Performing initial actions")
     updateFirebaseData()
@@ -1047,3 +1128,86 @@ document.addEventListener("DOMContentLoaded", () => {
       "<p style='text-align: center; color: red; padding: 1rem;'>Failed to initialize application. Check console.</p>"
   }
 })
+function downloadCSV() {
+  console.log("Initiating CSV download");
+  if (filteredLogs.length === 0) {
+      showError("filter-feedback", "No data to download.");
+      return;
+  }
+  try {
+      const title = "Filtered Substation Logs";
+      const spacer = ""; // empty line for visual gap
+      const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"];
+
+      // Convert data rows to CSV string
+      const rows = filteredLogs.map(log =>
+          [log.timestamp, log.voltage, log.current, log.power].join(",")
+      );
+
+      // Combine title, spacer, headers, and data
+      const csvContent = [
+          title,
+          spacer,
+          columns.join(","), // Header row
+          ...rows             // Data rows
+      ].join("\n");
+
+      // Create a Blob and trigger download
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "filtered_logs.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      console.log("CSV download triggered");
+  } catch (error) {
+      console.error("Error generating CSV:", error);
+      showError("filter-feedback", "Failed to generate CSV. Check console.");
+  }
+}
+function downloadPDF() {
+  console.log("Initiating PDF download");
+  if (filteredLogs.length === 0) {
+      showError("filter-feedback", "No data to download.");
+      return;
+  }
+  try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      // Add title at the top
+      const title = "Filtered Substation Logs";
+      doc.setFontSize(14);
+      doc.text(title, 14, 15); // X: 14mm, Y: 15mm from top
+
+      // Define table columns and rows
+      const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"];
+      const rows = filteredLogs.map(log => [
+          log.timestamp,
+          log.voltage,
+          log.current,
+          log.power
+      ]);
+
+      // Add table to PDF using autoTable, starting below the title
+      doc.autoTable({
+          head: [columns],
+          body: rows,
+          startY: 20, // make sure it's lower than the title's Y position
+          theme: "grid",
+          styles: { fontSize: 10 },
+          headStyles: { fillColor: [200, 200, 200] }
+      });
+
+      // Save the PDF
+      doc.save("filtered_logs.pdf");
+      console.log("PDF download triggered");
+  } catch (error) {
+      console.error("Error generating PDF:", error);
+      showError("filter-feedback", "Failed to generate PDF. Check console.");
+  }
+}
