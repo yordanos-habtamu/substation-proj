@@ -64,17 +64,38 @@
 
     /* Navigation Bar */
     .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1.5rem;
       background-color: var(--header-bg);
       color: var(--header-text);
-      padding: 1rem 1.5rem;
       position: sticky;
       top: 0;
       z-index: 100;
       box-shadow: var(--shadow-sm);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
     }
+    .navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.logo-container {
+  display: flex;
+  align-items: center;
+}
+
+.logo {
+  height: 40px;
+  width: auto;
+  object-fit: contain;
+  transition: transform 0.3s ease;
+}
+
+.logo:hover {
+  transform: scale(1.05);
+}
     .navbar-brand {
       font-size: 1.75rem;
       font-weight: 600;
@@ -452,6 +473,17 @@
       .filter-button { min-width: 120px; }
     }
     @media (max-width: 768px) {
+      .navbar-left {
+    gap: 0.5rem;
+  }
+  
+  .logo {
+    height: 32px;
+  }
+  
+  .navbar-brand {
+    font-size: 1.25rem;
+  }
       .navbar-nav {
         display: none;
         flex-direction: column;
@@ -490,6 +522,21 @@
       .screen h2 { font-size: 1.1rem; }
     }
     @media (max-width: 480px) {
+      .navbar-left {
+    gap: 0.25rem;
+  }
+  
+  .logo {
+    height: 28px;
+  }
+  
+  .navbar-brand {
+    font-size: 1rem;
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
       .navbar-brand { font-size: 1.25rem; }
       .navbar { padding: 0.75rem 1rem; }
       .data-boxes { grid-template-columns: 1fr; }
@@ -588,17 +635,22 @@
 </head>
 <body>
   <!-- Navigation Bar -->
-  <nav class="navbar">
-    <div class="navbar-brand">Substation Monitoring</div>
-    <button class="hamburger">☰</button>
-    <div class="navbar-nav">
-      <div class="nav-item active" onclick="showScreen('screen1')">Latest Data</div>
-      <div class="nav-item" onclick="showScreen('screen2')">All Logs</div>
-      <div class="nav-item" onclick="showScreen('screen3')">Filters</div>
-      <div class="nav-item" onclick="showScreen('screen4')">Settings</div>
-      <button class="theme-toggle">🌙 Toggle Theme</button>
+<nav class="navbar">
+  <div class="navbar-left">
+    <div class="logo-container">
+      <img src="image.png" alt="Substation Monitoring Logo" class="logo">
     </div>
-  </nav>
+    <div class="navbar-brand">Substation Monitoring</div>
+  </div>
+  <button class="hamburger">☰</button>
+  <div class="navbar-nav">
+    <div class="nav-item active" onclick="showScreen('screen1')">Latest Data</div>
+    <div class="nav-item" onclick="showScreen('screen2')">All Logs</div>
+    <div class="nav-item" onclick="showScreen('screen3')">Filters</div>
+    <div class="nav-item" onclick="showScreen('screen4')">Settings</div>
+    <button class="theme-toggle">🌙 Toggle Theme</button>
+  </div>
+</nav>
 
   <!-- Main Container -->
   <div class="container">
@@ -636,7 +688,10 @@
     <!-- Screen 2: All Logs -->
     <div id="screen2" class="screen">
       <h2>All Logs</h2>
-
+      <button class="filter-btn" onclick="showScreen('screen3')">
+        <span>Filters</span>
+        <span>≡</span>
+      </button>
       <div class="table-container" id="logs-container"></div>
       <button class="btn btn-danger" style="margin-top: 1rem; display: block; margin-left: auto;" onclick="clearAllLogs()">Clear All Logs</button>
       <div class="pagination" id="pagination-controls"></div>
