@@ -1,26 +1,26 @@
 
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBhkufWq0wExfPVcMrWEM9YNqEQ2FfO4g0",
-  authDomain: "mini-data-mang.firebaseapp.com",
-  databaseURL: "https://mini-data-mang-default-rtdb.firebaseio.com",
-  projectId: "mini-data-mang",
-  storageBucket: "mini-data-mang.appspot.com",
-  messagingSenderId: "411547471854",
-  appId: "1:411547471854:web:bc9e74521c3f05635d48ff",
-  measurementId: "G-6Q4SK5G11Z",
-}
+// const firebaseConfig = {
+//   apiKey: "AIzaSyBhkufWq0wExfPVcMrWEM9YNqEQ2FfO4g0",
+//   authDomain: "mini-data-mang.firebaseapp.com",
+//   databaseURL: "https://mini-data-mang-default-rtdb.firebaseio.com",
+//   projectId: "mini-data-mang",
+//   storageBucket: "mini-data-mang.appspot.com",
+//   messagingSenderId: "411547471854",
+//   appId: "1:411547471854:web:bc9e74521c3f05635d48ff",
+//   measurementId: "G-6Q4SK5G11Z",
+// }
 
-// Initialize Firebase
-try {
-  console.log("Initializing Firebase")
-  firebase.initializeApp(firebaseConfig)
-  console.log("Firebase initialized successfully")
-} catch (error) {
-  console.error("Firebase initialization failed:", error)
-  document.body.innerHTML =
-    "<p style='text-align: center; color: red; padding: 1rem;'>Failed to initialize Firebase. Check console.</p>"
-}
+// // Initialize Firebase
+// try {
+//   console.log("Initializing Firebase")
+//   firebase.initializeApp(firebaseConfig)
+//   console.log("Firebase initialized successfully")
+// } catch (error) {
+//   console.error("Firebase initialization failed:", error)
+//   document.body.innerHTML =
+//     "<p style='text-align: center; color: red; padding: 1rem;'>Failed to initialize Firebase. Check console.</p>"
+// }
 
 // Database References
 const dbRef = firebase.database().ref("Substation")
@@ -1128,47 +1128,6 @@ document.addEventListener("DOMContentLoaded", () => {
       "<p style='text-align: center; color: red; padding: 1rem;'>Failed to initialize application. Check console.</p>"
   }
 })
-function downloadCSV() {
-  console.log("Initiating CSV download");
-  if (filteredLogs.length === 0) {
-      showError("filter-feedback", "No data to download.");
-      return;
-  }
-  try {
-      const title = "Filtered Substation Logs";
-      const spacer = ""; // empty line for visual gap
-      const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"];
-
-      // Convert data rows to CSV string
-      const rows = filteredLogs.map(log =>
-          [log.timestamp, log.voltage, log.current, log.power].join(",")
-      );
-
-      // Combine title, spacer, headers, and data
-      const csvContent = [
-          title,
-          spacer,
-          columns.join(","), // Header row
-          ...rows             // Data rows
-      ].join("\n");
-
-      // Create a Blob and trigger download
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", "filtered_logs.csv");
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      console.log("CSV download triggered");
-  } catch (error) {
-      console.error("Error generating CSV:", error);
-      showError("filter-feedback", "Failed to generate CSV. Check console.");
-  }
-}
 function downloadPDF() {
   console.log("Initiating PDF download");
   if (filteredLogs.length === 0) {
@@ -1209,5 +1168,47 @@ function downloadPDF() {
   } catch (error) {
       console.error("Error generating PDF:", error);
       showError("filter-feedback", "Failed to generate PDF. Check console.");
+  }
+}
+
+function downloadCSV() {
+  console.log("Initiating CSV download");
+  if (filteredLogs.length === 0) {
+      showError("filter-feedback", "No data to download.");
+      return;
+  }
+  try {
+      const title = "Filtered Substation Logs";
+      const spacer = ""; // empty line for visual gap
+      const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"];
+
+      // Convert data rows to CSV string
+      const rows = filteredLogs.map(log =>
+          [log.timestamp, log.voltage, log.current, log.power].join(",")
+      );
+
+      // Combine title, spacer, headers, and data
+      const csvContent = [
+          title,
+          spacer,
+          columns.join(","), // Header row
+          ...rows             // Data rows
+      ].join("\n");
+
+      // Create a Blob and trigger download
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "filtered_logs.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      console.log("CSV download triggered");
+  } catch (error) {
+      console.error("Error generating CSV:", error);
+      showError("filter-feedback", "Failed to generate CSV. Check console.");
   }
 }

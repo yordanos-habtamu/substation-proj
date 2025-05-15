@@ -3,9 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login</title>
+  <title>Login - Substation Monitoring</title>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    /* CSS Variables for Light/Dark Mode (aligned with index.html) */
+    /* CSS Variables for Light/Dark Mode */
     :root {
       --bg-color: #F8FAFC;
       --card-bg: #FFFFFF;
@@ -13,14 +17,11 @@
       --accent-color: #3B82F6;
       --accent-hover: #2563EB;
       --border-color: #E2E8F0;
+      --error-color: #EF4444;
+      --success-color: #10B981;
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
       --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-      --danger-bg: #EF4444;
-      --danger-hover: #DC2626;
-      --success-bg: #10B981;
-      --success-hover: #059669;
     }
-
     [data-theme="dark"] {
       --bg-color: #0F172A;
       --card-bg: #1E293B;
@@ -28,54 +29,64 @@
       --accent-color: #60A5FA;
       --accent-hover: #3B82F6;
       --border-color: #334155;
+      --error-color: #F87171;
+      --success-color: #34D399;
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
       --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.3);
-      --danger-bg: #F87171;
-      --danger-hover: #EF4444;
-      --success-bg: #34D399;
-      --success-hover: #10B981;
     }
 
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Inter', sans-serif;
       background-color: var(--bg-color);
       color: var(--text-color);
+      line-height: 1.5;
+      transition: background-color 0.3s, color 0.3s;
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
-      transition: background-color 0.3s, color 0.3s;
       padding: 1rem;
     }
 
-    .login-container {
-      background-color: var(--card-bg);
-      padding: 2rem;
-      border-radius: 12px;
-      box-shadow: var(--shadow-md);
+    .auth-container {
       width: 100%;
       max-width: 400px;
-      animation: fadeIn 0.5s ease-in;
+      background-color: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow-md);
+      padding: 2rem;
+      animation: fadeIn 0.3s ease-in;
     }
 
-    h1 {
-      font-size: 1.75rem;
-      font-weight: 600;
+    .auth-header {
       text-align: center;
-      margin-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .logo-container {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .logo {
+      height: 60px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    .auth-title {
+      font-size: 1.5rem;
+      font-weight: 600;
       color: var(--accent-color);
     }
 
-    #login-form {
+    .auth-form {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 1.25rem;
     }
 
     .form-group {
@@ -84,146 +95,308 @@
       gap: 0.5rem;
     }
 
-    label {
+    .form-label {
       font-size: 0.9rem;
       font-weight: 500;
-      color: var(--text-color);
     }
 
-    input {
+    .form-input {
       padding: 0.75rem;
-      font-size: 1rem;
       border: 1px solid var(--border-color);
-      border-radius: 8px;
+      border-radius: 6px;
+      font-size: 1rem;
       background-color: var(--card-bg);
       color: var(--text-color);
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color 0.2s;
     }
 
-    input:focus {
+    .form-input:focus {
       outline: none;
       border-color: var(--accent-color);
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
     }
 
-    button {
+    .auth-btn {
       padding: 0.75rem;
-      font-size: 1rem;
-      font-weight: 600;
       background-color: var(--accent-color);
       color: white;
       border: none;
-      border-radius: 8px;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
       cursor: pointer;
       transition: background-color 0.2s, transform 0.1s;
     }
 
-    button:hover {
+    .auth-btn:hover {
       background-color: var(--accent-hover);
     }
 
-    button:active {
+    .auth-btn:active {
       transform: scale(0.98);
     }
 
-    #feedback {
-      text-align: center;
-      font-size: 0.9rem;
-      margin-top: 1rem;
-      min-height: 1.5rem;
-      animation: slideIn 0.3s ease-in;
-    }
-
-    .text-error {
-      color: var(--danger-bg);
-    }
-
-    .text-success {
-      color: var(--success-bg);
-    }
-
-    .register-link {
-      text-align: center;
+    .auth-footer {
       margin-top: 1.5rem;
+      text-align: center;
       font-size: 0.9rem;
     }
 
-    .register-link a {
+    .auth-link {
       color: var(--accent-color);
       text-decoration: none;
       font-weight: 500;
       transition: color 0.2s;
     }
 
-    .register-link a:hover {
+    .auth-link:hover {
       color: var(--accent-hover);
       text-decoration: underline;
     }
 
-    /* Animations */
+    .theme-toggle {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background-color: transparent;
+      border: 1px solid var(--border-color);
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      color: var(--text-color);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .theme-toggle:hover {
+      background-color: var(--accent-hover);
+      color: white;
+    }
+
+    .theme-toggle:active {
+      transform: scale(0.98);
+    }
+
+    .auth-message {
+      padding: 0.75rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .auth-message.error {
+      background-color: rgba(239, 68, 68, 0.1);
+      color: var(--error-color);
+      border: 1px solid var(--error-color);
+    }
+
+    .auth-message.success {
+      background-color: rgba(16, 185, 129, 0.1);
+      color: var(--success-color);
+      border: 1px solid var(--success-color);
+    }
+
+    .auth-message.show {
+      display: block;
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s linear infinite;
+      margin-right: 0.5rem;
+      display: none;
+    }
+
+    .auth-btn.loading .spinner {
+      display: inline-block;
+    }
+
+    .auth-btn.loading {
+      cursor: not-allowed;
+      opacity: 0.8;
+    }
+
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    @keyframes slideIn {
-      from { opacity: 0; transform: translateY(-5px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
     }
 
-    /* Responsive Design */
     @media (max-width: 480px) {
-      .login-container {
+      .auth-container {
         padding: 1.5rem;
-        max-width: 100%;
       }
-
-      h1 {
-        font-size: 1.5rem;
+      .auth-title {
+        font-size: 1.25rem;
       }
-
-      input, button {
-        font-size: 0.9rem;
-        padding: 0.65rem;
-      }
-
-      .register-link {
-        font-size: 0.85rem;
+      .form-input, .auth-btn {
+        padding: 0.6rem;
+        font-size: 0.95rem;
       }
     }
   </style>
 </head>
 <body>
-  <div class="login-container">
-    <h1>Login</h1>
-    <form id="login-form">
+  <button class="theme-toggle">🌙 Toggle Theme</button>
+
+  <div class="auth-container">
+    <div class="auth-header">
+      <div class="logo-container">
+        <img src="image.png" alt="Substation Monitoring Logo" class="logo">
+      </div>
+      <h1 class="auth-title">Login to Substation Monitoring</h1>
+    </div>
+
+    <div id="auth-message" class="auth-message"></div>
+
+    <form id="login-form" class="auth-form">
       <div class="form-group">
-        <label for="email">Email</label>
-        <input type="email" id="email" required>
+        <label for="email" class="form-label">Email</label>
+        <input type="email" id="email" class="form-input" placeholder="Enter your email" required>
       </div>
       <div class="form-group">
-        <label for="password">Password</label>
-        <input type="password" id="password" required>
+        <label for="password" class="form-label">Password</label>
+        <input type="password" id="password" class="form-input" placeholder="Enter your password" required>
       </div>
-      <button type="submit">Login</button>
+      <button type="submit" id="login-btn" class="auth-btn">
+        <span class="spinner"></span>
+        <span class="btn-text">Login</span>
+      </button>
     </form>
-    <p id="feedback"></p>
-    <p class="register-link">Don't have an account? <a href="signIn.html">Register</a></p>
+
+    <div class="auth-footer">
+      <p>Don't have an account? <a href="register.html" class="auth-link">Register</a></p>
+    </div>
   </div>
 
-  <!-- Firebase SDK (v9 compat) -->
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-
-  <!-- Your JavaScript code -->
-  <script src="script.js"></script>
   <script>
-    // Attach event listener to login form
-    document.getElementById('login-form').addEventListener('submit', (e) => {
+    // Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyBhkufWq0wExfPVcMrWEM9YNqEQ2FfO4g0",
+      authDomain: "mini-data-mang.firebaseapp.com",
+      databaseURL: "https://mini-data-mang-default-rtdb.firebaseio.com",
+      projectId: "mini-data-mang",
+      storageBucket: "mini-data-mang.appspot.com",
+      messagingSenderId: "411547471854",
+      appId: "1:411547471854:web:bc9e74521c3f05635d48ff",
+      measurementId: "G-6Q4SK5G11Z",
+    };
+
+    // Initialize Firebase
+    try {
+      firebase.initializeApp(firebaseConfig);
+      console.log("Firebase initialized successfully");
+    } catch (error) {
+      console.error("Firebase initialization failed:", error);
+      showMessage("Failed to initialize Firebase. Please try again later.", "error");
+    }
+  </script>
+  <script src="auth.js"></script>
+  <script>
+    // DOM Elements
+    const loginForm = document.getElementById('login-form');
+    const loginBtn = document.getElementById('login-btn');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const authMessage = document.getElementById('auth-message');
+    const themeToggle = document.querySelector('.theme-toggle');
+
+    // Check if user is already logged in
+    redirectIfAuthenticated();
+
+    // Login form submission
+    loginForm.addEventListener('submit', function(e) {
       e.preventDefault();
-      login();
+      
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      
+      if (!email || !password) {
+        showMessage("Please enter both email and password.", "error");
+        return;
+      }
+      
+      // Show loading state
+      setLoading(true);
+      
+      // Sign in with email and password
+      firebase.auth().signInWithEmailAndPassword(email, password)
+        .then((userCredential) => {
+          // Signed in successfully
+          showMessage("Login successful! Redirecting...", "success");
+          setTimeout(() => {
+            window.location.href = 'index.html';
+          }, 1000);
+        })
+        .catch((error) => {
+          console.error("Login error:", error);
+          let errorMessage = "Failed to login. Please check your credentials.";
+          
+          if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+            errorMessage = "Invalid email or password. Please try again.";
+          } else if (error.code === 'auth/too-many-requests') {
+            errorMessage = "Too many failed login attempts. Please try again later.";
+          } else if (error.code === 'auth/invalid-email') {
+            errorMessage = "Please enter a valid email address.";
+          }
+          
+          showMessage(errorMessage, "error");
+          setLoading(false);
+        });
     });
+
+    // Show message function
+    function showMessage(message, type) {
+      authMessage.textContent = message;
+      authMessage.className = `auth-message ${type} show`;
+      
+      // Auto hide success messages after 5 seconds
+      if (type === 'success') {
+        setTimeout(() => {
+          authMessage.classList.remove('show');
+        }, 5000);
+      }
+    }
+
+    // Set loading state
+    function setLoading(isLoading) {
+      if (isLoading) {
+        loginBtn.classList.add('loading');
+        loginBtn.disabled = true;
+      } else {
+        loginBtn.classList.remove('loading');
+        loginBtn.disabled = false;
+      }
+    }
+
+    // Theme toggle
+    themeToggle.addEventListener('click', function() {
+      const body = document.body;
+      const currentTheme = body.getAttribute('data-theme');
+      
+      if (currentTheme === 'dark') {
+        body.removeAttribute('data-theme');
+        localStorage.setItem('theme', 'light');
+      } else {
+        body.setAttribute('data-theme', 'dark');
+        localStorage.setItem('theme', 'dark');
+      }
+    });
+
+    // Apply saved theme
+    if (localStorage.getItem('theme') === 'dark') {
+      document.body.setAttribute('data-theme', 'dark');
+    }
   </script>
 </body>
 </html>

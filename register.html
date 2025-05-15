@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register - Substation Monitoring</title>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* CSS Variables for Light/Dark Mode */
+    :root {
+      --bg-color: #F8FAFC;
+      --card-bg: #FFFFFF;
+      --text-color: #1F2A44;
+      --accent-color: #3B82F6;
+      --accent-hover: #2563EB;
+      --border-color: #E2E8F0;
+      --error-color: #EF4444;
+      --success-color: #10B981;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    [data-theme="dark"] {
+      --bg-color: #0F172A;
+      --card-bg: #1E293B;
+      --text-color: #E2E8F0;
+      --accent-color: #60A5FA;
+      --accent-hover: #3B82F6;
+      --border-color: #334155;
+      --error-color: #F87171;
+      --success-color: #34D399;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+      --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.5;
+      transition: background-color 0.3s, color 0.3s;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+    }
+
+    .auth-container {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow-md);
+      padding: 2rem;
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .logo-container {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .logo {
+      height: 60px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    .auth-title {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--accent-color);
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .form-label {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .form-input {
+      padding: 0.75rem;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 1rem;
+      background-color: var(--card-bg);
+      color: var(--text-color);
+      transition: border-color 0.2s;
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--accent-color);
+    }
+
+    .auth-btn {
+      padding: 0.75rem;
+      background-color: var(--accent-color);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .auth-btn:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .auth-btn:active {
+      transform: scale(0.98);
+    }
+
+    .auth-footer {
+      margin-top: 1.5rem;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .auth-link {
+      color: var(--accent-color);
+      text-decoration: none;
+      font-weight: 500;
+      transition: color 0.2s;
+    }
+
+    .auth-link:hover {
+      color: var(--accent-hover);
+      text-decoration: underline;
+    }
+
+    .theme-toggle {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background-color: transparent;
+      border: 1px solid var(--border-color);
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      color: var(--text-color);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .theme-toggle:hover {
+      background-color: var(--accent-hover);
+      color: white;
+    }
+
+    .theme-toggle:active {
+      transform: scale(0.98);
+    }
+
+    .auth-message {
+      padding: 0.75rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .auth-message.error {
+      background-color: rgba(239, 68, 68, 0.1);
+      color: var(--error-color);
+      border: 1px solid var(--error-color);
+    }
+
+    .auth-message.success {
+      background-color: rgba(16, 185, 129, 0.1);
+      color: var(--success-color);
+      border: 1px solid var(--success-color);
+    }
+
+    .auth-message.show {
+      display: block;
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s linear infinite;
+      margin-right: 0.5rem;
+      display: none;
+    }
+
+    .auth-btn.loading .spinner {
+      display: inline-block;
+    }
+
+    .auth-btn.loading {
+      cursor: not-allowed;
+      opacity: 0.8;
+    }
+
+    .password-requirements {
+      font-size: 0.8rem;
+      color: var(--text-color);
+      opacity: 0.8;
+      margin-top: 0.25rem;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 480px) {
+      .auth-container {
+        padding: 1.5rem;
+      }
+      .auth-title {
+        font-size: 1.25rem;
+      }
+      .form-input, .auth-btn {
+        padding: 0.6rem;
+        font-size: 0.95rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <button class="theme-toggle">🌙 Toggle Theme</button>
+
+  <div class="auth-container">
+    <div class="auth-header">
+      <div class="logo-container">
+        <img src="image.png" alt="Substation Monitoring Logo" class="logo">
+      </div>
+      <h1 class="auth-title">Create an Account</h1>
+    </div>
+
+    <div id="auth-message" class="auth-message"></div>
+
+    <form id="register-form" class="auth-form">
+      <div class="form-group">
+        <label for="name" class="form-label">Full Name</label>
+        <input type="text" id="name" class="form-input" placeholder="Enter your full name" required>
+      </div>
+      <div class="form-group">
+        <label for="email" class="form-label">Email</label>
+        <input type="email" id="email" class="form-input" placeholder="Enter your email" required>
+      </div>
+      <div class="form-group">
+        <label for="password" class="form-label">Password</label>
+        <input type="password" id="password" class="form-input" placeholder="Create a password" required>
+        <p class="password-requirements">Password must be at least 6 characters long</p>
+      </div>
+      <div class="form-group">
+        <label for="confirm-password" class="form-label">Confirm Password</label>
+        <input type="password" id="confirm-password" class="form-input" placeholder="Confirm your password" required>
+      </div>
+      <button type="submit" id="register-btn" class="auth-btn">
+        <span class="spinner"></span>
+        <span class="btn-text">Register</span>
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <p>Already have an account? <a href="login.html" class="auth-link">Login</a></p>
+    </div>
+  </div>
+
+  <script>
+    // Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyBhkufWq0wExfPVcMrWEM9YNqEQ2FfO4g0",
+      authDomain: "mini-data-mang.firebaseapp.com",
+      databaseURL: "https://mini-data-mang-default-rtdb.firebaseio.com",
+      projectId: "mini-data-mang",
+      storageBucket: "mini-data-mang.appspot.com",
+      messagingSenderId: "411547471854",
+      appId: "1:411547471854:web:bc9e74521c3f05635d48ff",
+      measurementId: "G-6Q4SK5G11Z",
+    };
+
+    // Initialize Firebase
+    try {
+      firebase.initializeApp(firebaseConfig);
+      console.log("Firebase initialized successfully");
+    } catch (error) {
+      console.error("Firebase initialization failed:", error);
+      showMessage("Failed to initialize Firebase. Please try again later.", "error");
+    }
+  </script>
+  <script src="auth.js"></script>
+  <script>
+    // DOM Elements
+    const registerForm = document.getElementById('register-form');
+    const registerBtn = document.getElementById('register-btn');
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirm-password');
+    const authMessage = document.getElementById('auth-message');
+    const themeToggle = document.querySelector('.theme-toggle');
+
+    // Check if user is already logged in
+    redirectIfAuthenticated();
+
+    // Register form submission
+    registerForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      const confirmPassword = confirmPasswordInput.value;
+      
+      // Validate inputs
+      if (!name || !email || !password || !confirmPassword) {
+        showMessage("Please fill in all fields.", "error");
+        return;
+      }
+      
+      if (password.length < 6) {
+        showMessage("Password must be at least 6 characters long.", "error");
+        return;
+      }
+      
+      if (password !== confirmPassword) {
+        showMessage("Passwords do not match.", "error");
+        return;
+      }
+      
+      // Show loading state
+      setLoading(true);
+      
+      // Create user with email and password
+      firebase.auth().createUserWithEmailAndPassword(email, password)
+        .then((userCredential) => {
+          // Update user profile with name
+          return userCredential.user.updateProfile({
+            displayName: name
+          }).then(() => {
+            // Store additional user data in database
+            return firebase.database().ref('users/' + userCredential.user.uid).set({
+              name: name,
+              email: email,
+              createdAt: new Date().toISOString()
+            });
+          }).then(() => {
+            showMessage("Registration successful! Redirecting...", "success");
+            setTimeout(() => {
+              window.location.href = 'index.html';
+            }, 1500);
+          });
+        })
+        .catch((error) => {
+          console.error("Registration error:", error);
+          let errorMessage = "Failed to register. Please try again.";
+          
+          if (error.code === 'auth/email-already-in-use') {
+            errorMessage = "This email is already registered. Please use a different email or login.";
+          } else if (error.code === 'auth/invalid-email') {
+            errorMessage = "Please enter a valid email address.";
+          } else if (error.code === 'auth/weak-password') {
+            errorMessage = "Password is too weak. Please choose a stronger password.";
+          }
+          
+          showMessage(errorMessage, "error");
+          setLoading(false);
+        });
+    });
+
+    // Show message function
+    function showMessage(message, type) {
+      authMessage.textContent = message;
+      authMessage.className = `auth-message ${type} show`;
+      
+      // Auto hide success messages after 5 seconds
+      if (type === 'success') {
+        setTimeout(() => {
+          authMessage.classList.remove('show');
+        }, 5000);
+      }
+    }
+
+    // Set loading state
+    function setLoading(isLoading) {
+      if (isLoading) {
+        registerBtn.classList.add('loading');
+        registerBtn.disabled = true;
+      } else {
+        registerBtn.classList.remove('loading');
+        registerBtn.disabled = false;
+      }
+    }
+
+    // Theme toggle
+    themeToggle.addEventListener('click', function() {
+      const body = document.body;
+      const currentTheme = body.getAttribute('data-theme');
+      
+      if (currentTheme === 'dark') {
+        body.removeAttribute('data-theme');
+        localStorage.setItem('theme', 'light');
+      } else {
+        body.setAttribute('data-theme', 'dark');
+        localStorage.setItem('theme', 'dark');
+      }
+    });
+
+    // Apply saved theme
+    if (localStorage.getItem('theme') === 'dark') {
+      document.body.setAttribute('data-theme', 'dark');
+    }
+  </script>
+</body>
+</html>
