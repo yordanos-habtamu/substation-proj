@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Substation Monitoring</title>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    /* CSS Variables for Light/Dark Mode */
+    :root {
+      --bg-color: #F8FAFC;
+      --card-bg: #FFFFFF;
+      --text-color: #1F2A44;
+      --accent-color: #3B82F6;
+      --accent-hover: #2563EB;
+      --border-color: #E2E8F0;
+      --table-even: #F1F5F9;
+      --table-hover: #DBEAFE;
+      --header-bg: #1E3A8A;
+      --header-text: #F8FAFC;
+      --danger-bg: #EF4444;
+      --danger-hover: #DC2626;
+      --btn-bg: #E2E8F0;
+      --filter-bg: #F1F5F9;
+      --filter-active: #3B82F6;
+      --filter-text: #FFFFFF;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    [data-theme="dark"] {
+      --bg-color: #0F172A;
+      --card-bg: #1E293B;
+      --text-color: #E2E8F0;
+      --accent-color: #60A5FA;
+      --accent-hover: #3B82F6;
+      --border-color: #334155;
+      --table-even: #1E293B;
+      --table-hover: #334155;
+      --header-bg: #1E293B;
+      --header-text: #E2E8F0;
+      --danger-bg: #F87171;
+      --danger-hover: #EF4444;
+      --btn-bg: #334155;
+      --filter-bg: #1E293B;
+      --filter-active: #60A5FA;
+      --filter-text: #E2E8F0;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+      --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.5;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    /* Navigation Bar */
+    .navbar {
+      background-color: var(--header-bg);
+      color: var(--header-text);
+      padding: 1rem 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .navbar-brand {
+      font-size: 1.75rem;
+      font-weight: 600;
+    }
+    .navbar-nav {
+      display: flex;
+      gap: 1.5rem;
+      align-items: center;
+    }
+    .nav-item {
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+    .nav-item:hover {
+      background-color: var(--accent-hover);
+    }
+    .nav-item.active {
+      background-color: var(--accent-color);
+    }
+    .theme-toggle {
+      background-color: transparent;
+      border: 1px solid var(--border-color);
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      color: var(--header-text);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+    .theme-toggle:hover { background-color: var(--accent-hover); }
+    .theme-toggle:active { transform: scale(0.98); }
+    .hamburger {
+      display: none;
+      font-size: 1.5rem;
+      background: none;
+      border: none;
+      color: var(--header-text);
+      cursor: pointer;
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1280px;
+      margin: 1.5rem auto;
+      padding: 0 1.5rem;
+    }
+
+    /* Data Boxes (Screen 1 Only) */
+    .data-boxes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .data-box {
+      background-color: var(--card-bg);
+      padding: 1.25rem;
+      border-radius: 8px;
+      box-shadow: var(--shadow-sm);
+      text-align: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .data-box:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+    }
+    .data-box .label {
+      font-weight: 500;
+      color: var(--accent-color);
+      font-size: 0.9rem;
+      text-transform: uppercase;
+    }
+    .data-box .value {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-top: 0.5rem;
+      color: var(--text-color);
+    }
+
+    /* Screens */
+    .screen {
+      display: none;
+      background-color: var(--card-bg);
+      padding: 1.5rem;
+      border-radius: 8px;
+      box-shadow: var(--shadow-sm);
+      animation: fadeIn 0.3s ease-in;
+    }
+    .screen.active { display: block; }
+    .screen h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--accent-color);
+    }
+
+    /* Filter Button (Screen 2 Only) */
+    .filter-btn {
+      background-color: var(--btn-bg);
+      padding: 0.6rem 1.25rem;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: background-color 0.2s, transform 0.1s;
+      margin-bottom: 1rem;
+    }
+    .filter-btn:hover {
+      background-color: var(--accent-hover);
+      color: white;
+    }
+    .filter-btn:active { transform: scale(0.98); }
+
+    /* Filter Section (Screen 3 Only) */
+    .filter-section {
+      background-color: var(--filter-bg);
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      position: relative;
+    }
+    .filter-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .filter-button {
+      position: relative;
+      background-color: var(--btn-bg);
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      min-width: 140px;
+      flex: 1 1 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background-color 0.2s, transform 0.1s;
+      z-index: 10;
+    }
+    .filter-button:hover {
+      background-color: var(--table-hover);
+    }
+    .filter-button.active {
+      background-color: var(--accent-color);
+      color: var(--filter-text);
+      z-index: 15;
+    }
+    .filter-button:active { transform: scale(0.98); }
+    .filter-button .chevron::after {
+      content: '▼';
+      font-size: 0.7rem;
+    }
+    .filter-button.active .chevron::after {
+      content: '▲';
+    }
+    .filter-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      width: 220px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      box-shadow: var(--shadow-md);
+      padding: 1rem;
+      z-index: 20;
+      animation: fadeIn 0.2s ease-in;
+      max-height: 320px;
+      overflow-y: auto;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .filter-dropdown.active {
+      display: flex;
+    }
+    .filter-dropdown input {
+      padding: 0.5rem;
+      font-size: 0.85rem;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background-color: var(--card-bg);
+      color: var(--text-color);
+      width: 100%;
+      transition: border-color 0.2s;
+    }
+    .filter-dropdown input:focus {
+      outline: none;
+      border-color: var(--accent-color);
+    }
+    .filter-dropdown button {
+      padding: 0.5rem;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      background-color: var(--btn-bg);
+      color: var(--text-color);
+      text-align: left;
+      transition: background-color 0.2s;
+    }
+    .filter-dropdown button:hover {
+      background-color: var(--table-hover);
+    }
+    .filter-dropdown button.active {
+      background-color: var(--accent-color);
+      color: var(--filter-text);
+    }
+    .filter-actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      width: 100%;
+    }
+    .btn {
+      padding: 0.6rem 1.25rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: background-color 0.2s, transform 0.1s;
+      flex: 1;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background-color: var(--accent-color);
+      color: white;
+    }
+    .btn-primary:hover { background-color: var(--accent-hover); }
+    .btn-danger {
+      background-color: var(--danger-bg);
+      color: white;
+    }
+    .btn-danger:hover { background-color: var(--danger-hover); }
+    .filter-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      width: 100%;
+    }
+    .filter-tag {
+      background-color: var(--accent-color);
+      color: white;
+      padding: 0.4rem 0.75rem;
+      border-radius: 16px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .filter-tag .remove {
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 1rem;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 1rem;
+    }
+    th, td {
+      padding: 0.75rem;
+      text-align: center;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.9rem;
+    }
+    th {
+      background-color: var(--accent-color);
+      color: white;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    tr:nth-child(even) { background-color: var(--table-even); }
+    tr:hover { background-color: var(--table-hover); }
+    .table-container {
+      max-height: 400px;
+      overflow-y: auto;
+      margin-top: 0.75rem;
+      border-radius: 6px;
+      box-shadow: var(--shadow-sm);
+    }
+    
+    .charts-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2rem;
+      margin-top: 2rem;
+    }
+
+    .chart-wrapper {
+      flex: 1;
+      min-width: 300px;
+      max-width: 500px;
+      background: var(--card-bg);
+      padding: 1rem;
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      max-width: 300px;
+      flex-wrap: wrap;
+    }
+    .pagination button {
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background-color: var(--btn-bg);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+    .pagination button:hover:not(:disabled) { background-color: var(--accent-hover); color: white; }
+    .pagination button:disabled { background-color: var(--accent-color); color: white; }
+
+    /* Spinner */
+    .spinner {
+      display: none;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+      color: var(--text-color);
+      text-align: center;
+    }
+    .spinner.active { display: block; }
+    .spinner::before {
+      content: '';
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 3px solid var(--accent-color);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 0.5rem;
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Responsive Design */
+    @media (max-width: 1024px) {
+      .container { max-width: 100%; padding: 0 1rem; }
+      .data-boxes { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+      .filter-button { min-width: 120px; }
+    }
+    @media (max-width: 768px) {
+      .navbar-nav {
+        display: none;
+        flex-direction: column;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background-color: var(--header-bg);
+        padding: 1rem;
+        box-shadow: var(--shadow-sm);
+      }
+      .navbar-nav.active {
+        display: flex;
+      }
+      .nav-item {
+        padding: 0.75rem;
+        text-align: center;
+      }
+      .hamburger {
+        display: block;
+      }
+      .theme-toggle {
+        padding: 0.4rem 0.75rem;
+        font-size: 0.85rem;
+      }
+      .data-boxes { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+      .data-box { padding: 1rem; }
+      .data-box .label { font-size: 0.8rem; }
+      .data-box .value { font-size: 1.25rem; }
+      .filter-btn { padding: 0.5rem 1rem; font-size: 0.85rem; }
+      .filter-button { font-size: 0.8rem; padding: 0.4rem 0.75rem; min-width: 100px; }
+      .filter-dropdown { width: 180px; }
+      th, td { font-size: 0.8rem; padding: 0.5rem; }
+      .table-container { max-height: 300px; }
+      .screen { padding: 1rem; }
+      .screen h2 { font-size: 1.1rem; }
+    }
+    @media (max-width: 480px) {
+      .navbar-brand { font-size: 1.25rem; }
+      .navbar { padding: 0.75rem 1rem; }
+      .data-boxes { grid-template-columns: 1fr; }
+      .data-box { padding: 0.75rem; }
+      .data-box .label { font-size: 0.75rem; }
+      .data-box .value { font-size: 1.1rem; }
+      .btn { padding: 0.5rem 1rem; font-size: 0.85rem; }
+      .filter-btn { padding: 0.4rem 0.75rem; font-size: 0.8rem; }
+      .filter-button { min-width: 90px; font-size: 0.75rem; padding: 0.3rem 0.6rem; }
+      .filter-dropdown { width: 160px; font-size: 0.75rem; padding: 0.75rem; }
+      .filter-dropdown input, .filter-dropdown button { font-size: 0.75rem; padding: 0.4rem; }
+      th, td { font-size: 0.7rem; padding: 0.4rem; }
+      .table-container { max-height: 250px; }
+      .pagination button { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+      .screen { padding: 0.75rem; }
+      .screen h2 { font-size: 1rem; }
+      .filter-feedback { font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <nav class="navbar">
+    <div class="navbar-brand">Substation Monitoring</div>
+    <button class="hamburger" onclick="toggleNav()">☰</button>
+    <div class="navbar-nav">
+      <div class="nav-item active" onclick="showScreen('screen1')">Latest Data</div>
+      <div class="nav-item" onclick="showScreen('screen2')">All Logs</div>
+      <div class="nav-item" onclick="showScreen('screen3')">Filters</div>
+      <button class="theme-toggle" onclick="toggleTheme()">🌙 Toggle Theme</button>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <div class="container">
+    <!-- Screen 1: Latest Data -->
+    <div id="screen1" class="screen active">
+      <div class="data-boxes">
+        <div class="data-box">
+          <div class="label">Voltage</div>
+          <div class="value" id="voltage">--</div>
+        </div>
+        <div class="data-box">
+          <div class="label">Current</div>
+          <div class="value" id="current">--</div>
+        </div>
+        <div class="data-box">
+          <div class="label">Power</div>
+          <div class="value" id="power">--</div>
+        </div>
+      </div>
+      <h2>Latest Logs</h2>
+      <div class="table-container">
+        <table id="latest-logs-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Voltage (V)</th>
+              <th>Current (A)</th>
+              <th>Power (W)</th>
+            </tr>
+          </thead>
+          <tbody id="latest-logs-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <!-- Screen 2: All Logs -->
+    <div id="screen2" class="screen">
+      <h2>All Logs</h2>
+      <button class="filter-btn" onclick="showScreen('screen3')">
+        <span>Filters</span>
+        <span>≡</span>
+      </button>
+      <div class="table-container" id="logs-container"></div>
+      <button class="btn btn-danger" style="margin-top: 1rem; display: block; margin-left: auto;" onclick="clearAllLogs()">Clear All Logs</button>
+      <div class="pagination" id="pagination-controls"></div>
+    </div>
+    <!-- Screen 3: Filter Interface -->
+    <div id="screen3" class="screen">
+      <div class="filter-section">
+        <div class="filter-buttons">
+          <div class="filter-button" data-filter="day" onclick="toggleDropdown('day', this)">
+            <span id="day-label">Day: All</span>
+            <span class="chevron"></span>
+          </div>
+          <div class="filter-dropdown" id="dropdown-day">
+            <button data-value="all" class="active" onclick="setDayFilter('all')">All</button>
+            <button data-value="0" onclick="setDayFilter('0')">Sun</button>
+            <button data-value="1" onclick="setDayFilter('1')">Mon</button>
+            <button data-value="2" onclick="setDayFilter('2')">Tue</button>
+            <button data-value="3" onclick="setDayFilter('3')">Wed</button>
+            <button data-value="4" onclick="setDayFilter('4')">Thu</button>
+            <button data-value="5" onclick="setDayFilter('5')">Fri</button>
+            <button data-value="6" onclick="setDayFilter('6')">Sat</button>
+          </div>
+          <div class="filter-button" data-filter="startDate" onclick="toggleDropdown('startDate', this)">
+            <span id="startDate-label">Start: None</span>
+            <span class="chevron"></span>
+          </div>
+          <div class="filter-dropdown" id="dropdown-startDate">
+            <input type="date" id="logs-start-date" onchange="updateStartDate()">
+            <button onclick="clearStartDate()">Clear</button>
+          </div>
+          <div class="filter-button" data-filter="endDate" onclick="toggleDropdown('endDate', this)">
+            <span id="endDate-label">End: None</span>
+            <span class="chevron"></span>
+          </div>
+          <div class="filter-dropdown" id="dropdown-endDate">
+            <input type="date" id="logs-end-date" onchange="updateEndDate()">
+            <button onclick="clearEndDate()">Clear</button>
+          </div>
+          <div class="filter-button" data-filter="timeRange" onclick="toggleDropdown('timeRange', this)">
+            <span id="timeRange-label">Time: None</span>
+            <span class="chevron"></span>
+          </div>
+          <div class="filter-dropdown" id="dropdown-timeRange">
+            <input type="time" id="logs-time-start" onchange="updateTimeRange()">
+            <input type="time" id="logs-time-end" onchange="updateTimeRange()">
+            <button onclick="clearTimeRange()">Clear</button>
+          </div>
+          <div class="filter-button" data-filter="voltage" onclick="toggleDropdown('voltage', this)">
+            <span id="voltage-label">V: None</span>
+            <span class="chevron"></span>
+          </div>
+          <div class="filter-dropdown" id="dropdown-voltage">
+            <input type="number" id="logs-voltage-min" placeholder="Min" onchange="updateVoltage()">
+            <input type="number" id="logs-voltage-max" placeholder="Max" onchange="updateVoltage()">
+            <button onclick="clearVoltage()">Clear</button>
+          </div>
+          <div class="filter-button" data-filter="sort" onclick="toggleDropdown('sort', this)">
+            <span id="sort-label">Sort: Newest</span>
+            <span class="chevron"></span>
+          </div>
+          <div class="filter-dropdown" id="dropdown-sort">
+            <button onclick="setSort('newest')" data-value="newest">Newest First</button>
+            <button onclick="setSort('oldest')" data-value="oldest">Oldest First</button>
+            <button onclick="setSort('voltage-desc')" data-value="voltage-desc">Voltage High-Low</button>
+            <button onclick="setSort('voltage-asc')" data-value="voltage-asc">Voltage Low-High</button>
+          </div>
+        </div>
+        <div class="filter-tags" id="logs-filter-tags"></div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+          <button class="btn btn-danger" onclick="clearFilters()">Clear Filters</button>
+        </div>
+        <div style="margin-top: 10px;">
+          <button id="download-csv-btn" class="btn btn-primary" onclick="downloadCSV()">Download as CSV</button>
+          <button id="download-pdf-btn" class="btn btn-primary" style="margin-left: 10px;" onclick="downloadPDF()">Download as PDF</button>
+      </div>
+      </div>
+      <div id="filter-feedback" class="filter-feedback"></div>
+      <div class="table-container" id="filtered-logs-container" style="display: none;"></div>
+      <div class="pagination" id="filtered-pagination-controls" style="display: none;"></div>
+      <div class="charts-container">
+        <div class="chart-wrapper">
+          <canvas id="barChart"></canvas>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="doughnutChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
