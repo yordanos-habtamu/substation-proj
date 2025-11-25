@@ -1,27 +1,6 @@
 
 
-// const firebaseConfig = {
-//   apiKey: "AIzaSyBhkufWq0wExfPVcMrWEM9YNqEQ2FfO4g0",
-//   authDomain: "mini-data-mang.firebaseapp.com",
-//   databaseURL: "https://mini-data-mang-default-rtdb.firebaseio.com",
-//   projectId: "mini-data-mang",
-//   storageBucket: "mini-data-mang.appspot.com",
-//   messagingSenderId: "411547471854",
-//   appId: "1:411547471854:web:bc9e74521c3f05635d48ff",
-//   measurementId: "G-6Q4SK5G11Z",
-// }
-
-// // Initialize Firebase
-// try {
-//   console.log("Initializing Firebase")
-//   firebase.initializeApp(firebaseConfig)
-//   console.log("Firebase initialized successfully")
-// } catch (error) {
-//   console.error("Firebase initialization failed:", error)
-//   document.body.innerHTML =
-//     "<p style='text-align: center; color: red; padding: 1rem;'>Failed to initialize Firebase. Check console.</p>"
-// }
-
+// Firebase configuration is assumed to be initialized elsewhere
 // Database References
 const dbRef = firebase.database().ref("Substation")
 const database = firebase.database()
@@ -40,7 +19,7 @@ function showError(containerId, message) {
   }
 }
 
-// Real-time Data Update
+// Real-time Data Update for Substation
 try {
   dbRef.on(
     "value",
@@ -98,7 +77,6 @@ const voltageMin = 200
 const voltageMax = 240
 const currentMin = 5
 const currentMax = 15
-const dataPointsGenerated = 0
 let updateIntervalId = null
 
 // Theme Toggle
@@ -113,7 +91,6 @@ function toggleTheme() {
     body.setAttribute("data-theme", "dark")
     localStorage.setItem("theme", "dark")
   }
-  // Update charts on theme change
   if (barChart) barChart.update()
   if (doughnutChart) doughnutChart.update()
 }
@@ -250,6 +227,7 @@ function clearVoltage() {
   toggleDropdown("voltage", document.querySelector('.filter-button[data-filter="voltage"]'))
 }
 
+// Fix the setSort function to properly handle the sort filter
 function setSort(sort) {
   console.log(`Setting sort: ${sort}`)
   activeFilters.sort = sort
@@ -363,14 +341,27 @@ function updateFilterTags() {
   }
 }
 
+// Fix the addTag function to properly handle the JavaScript code for the remove action
 function addTag(container, text, id, onRemove) {
   const tag = document.createElement("div")
   tag.className = "filter-tag"
   tag.id = id
-  tag.innerHTML = `${text} <span class="remove" onclick="document.getElementById('${id}').remove();${onRemove
-    .toString()
-    .replace(/function\s*$$$$\s*{/, "")
-    .replace(/}$/, "")}">×</span>`
+
+  // Create a separate span for the text content
+  const textSpan = document.createElement("span")
+  textSpan.textContent = text
+  tag.appendChild(textSpan)
+
+  // Create a separate span for the remove button with a proper event listener
+  const removeSpan = document.createElement("span")
+  removeSpan.className = "remove"
+  removeSpan.textContent = "×"
+  removeSpan.addEventListener("click", () => {
+    document.getElementById(id)?.remove()
+    onRemove()
+  })
+  tag.appendChild(removeSpan)
+
   container.appendChild(tag)
 }
 
@@ -529,60 +520,24 @@ function parseTime(timeStr) {
   return hour * 60 + minute
 }
 
-// Generate Random Data
-function generateRandomData() {
-  return {
-    Voltage: Math.floor(Math.random() * (voltageMax - voltageMin + 1) + voltageMin),
-    Current: Math.floor(Math.random() * (currentMax - currentMin + 1) + currentMin),
-    Power: 0,
-  }
-}
-
-// Store Log
-function storeDataLog(voltage, current, power) {
-  console.log("Storing log:", { voltage, current, power })
-  const now = new Date()
-  const day = now.getDate()
-  const month = now.getMonth() + 1
-  const year = now.getFullYear()
-  const hours = now.getHours()
-  const minutes = now.getMinutes()
-  const seconds = now.getSeconds()
-  const timestamp = `${day < 10 ? "0" + day : day}-${month < 10 ? "0" + month : month}-${year} ${hours < 10 ? "0" + hours : hours}:${minutes < 10 ? "0" + minutes : minutes}:${seconds < 10 ? "0" + seconds : seconds}`
-  const newLog = { voltage, current, power, timestamp }
-  database
-    .ref("dataLogs")
-    .push(newLog)
-    .then(() => {
-      console.log("Log stored successfully:", newLog)
-    })
-    .catch((error) => {
-      console.error("Error storing log:", error)
-      showError("screen2", "Failed to store log. Check database permissions.")
-    })
-}
-
 // Update Settings
 function updateSettings() {
   const newInterval = document.getElementById("time-interval").valueAsNumber
 
-  // Validate inputs
   if (isNaN(newInterval) || newInterval < 1 || newInterval > 60) {
     showSettingsFeedback("Interval must be between 1 and 60 seconds", "error")
     return
   }
 
-  // Update interval
   if (dataUpdateInterval !== newInterval * 1000) {
     dataUpdateInterval = newInterval * 1000
 
-    // Clear existing interval and set new one
+    // Update the fetch interval
     if (updateIntervalId) {
       clearInterval(updateIntervalId)
     }
-    updateIntervalId = setInterval(updateFirebaseData, dataUpdateInterval)
+    updateIntervalId = setInterval(fetchAllLogs, dataUpdateInterval)
 
-    // Update UI
     document.getElementById("current-interval").textContent = `${newInterval} seconds`
   }
 
@@ -596,7 +551,6 @@ function showSettingsFeedback(message, type = "success") {
     feedbackEl.textContent = message
     feedbackEl.style.color = type === "error" ? "var(--danger-bg)" : "var(--accent-color)"
 
-    // Clear message after 3 seconds
     setTimeout(() => {
       feedbackEl.textContent = ""
     }, 3000)
@@ -615,35 +569,6 @@ function updateStatusInfo() {
     lastUpdateEl.textContent = `${hours}:${minutes}:${seconds}`
   }
 }
-
-// Update Firebase
-function updateFirebaseData() {
-  try {
-    const data = generateRandomData()
-    data.Power = data.Voltage * data.Current
-    console.log("Updating Firebase with:", data)
-    database
-      .ref("Substation")
-      .set(data)
-      .then(() => {
-        console.log("Substation updated successfully")
-        storeDataLog(data.Voltage, data.Current, data.Power)
-
-        // Update status info only (remove dataPointsGenerated increment)
-        updateStatusInfo()
-      })
-      .catch((error) => {
-        console.error("Error updating Substation:", error)
-        showError("screen1", "Failed to update data. Check database permissions.")
-      })
-  } catch (error) {
-    console.error("Error in updateFirebaseData:", error)
-    showError("screen1", "Error updating data. Check console.")
-  }
-}
-
-// Start the initial interval
-updateIntervalId = setInterval(updateFirebaseData, dataUpdateInterval)
 
 // Screen Switching
 function showScreen(screenId) {
@@ -680,19 +605,51 @@ function showScreen(screenId) {
 function displayLatestLogs() {
   console.log("Displaying latest logs")
   try {
-    const latestLogs = allLogs.slice(0, 4)
+    currentPage = 1
+    displayLatestLogsPage(currentPage)
+
+    // Create pagination for latest logs if not exists
+    if (!document.getElementById("latest-pagination-controls")) {
+      const paginationDiv = document.createElement("div")
+      paginationDiv.id = "latest-pagination-controls"
+      paginationDiv.className = "pagination-controls pagination-single-line"
+      const container = document.querySelector("#screen1 .table-container")
+      if (container) {
+        container.appendChild(paginationDiv)
+      }
+    }
+
+    // Render pagination controls for latest logs
+    renderPaginationControls(allLogs.length, "latest-pagination-controls")
+  } catch (error) {
+    console.error("Error displaying latest logs:", error)
+    showError("screen1", "Error displaying logs. Check console.")
+  }
+}
+
+// Display Latest Logs Page - For screen 1 pagination
+function displayLatestLogsPage(page) {
+  console.log(`Displaying latest logs page ${page}`)
+  try {
+    const logsPerPage = 4 // Show 4 logs per page in screen 1
+    const start = (page - 1) * logsPerPage
+    const end = start + logsPerPage
+    const logsToDisplay = allLogs.slice(start, end)
+
     const logsBody = document.getElementById("latest-logs-body")
     if (!logsBody) {
       console.warn("latest-logs-body element not found")
       showError("screen1", "UI error: Table not found.")
       return
     }
+
     logsBody.innerHTML = ""
-    if (!latestLogs.length) {
+    if (!logsToDisplay.length) {
       logsBody.innerHTML = '<tr><td colspan="4">No logs available</td></tr>'
       return
     }
-    latestLogs.forEach((log) => {
+
+    logsToDisplay.forEach((log) => {
       const row = document.createElement("tr")
       row.style.animation = "fadeIn 0.3s ease-in"
       row.innerHTML = `
@@ -704,7 +661,7 @@ function displayLatestLogs() {
       logsBody.appendChild(row)
     })
   } catch (error) {
-    console.error("Error displaying latest logs:", error)
+    console.error("Error displaying latest logs page:", error)
     showError("screen1", "Error displaying logs. Check console.")
   }
 }
@@ -712,7 +669,7 @@ function displayLatestLogs() {
 // Display All Logs (Screen 2)
 function displayAllLogs() {
   console.log("Displaying all logs")
-  currentPage = 1
+  // Don't reset currentPage here to maintain pagination state
   displayLogsPage(currentPage, allLogs.slice(4), "logs-container", "pagination-controls")
 }
 
@@ -788,20 +745,79 @@ function displayLogsPage(page, logs, containerId, paginationId) {
 function renderPaginationControls(totalLogs, paginationId) {
   console.log(`Rendering pagination controls for ${paginationId}, total logs: ${totalLogs}`)
   try {
-    const totalPages = Math.ceil(totalLogs / (logsPerTable * tablesPerPage))
+    const logsPerPage = paginationId === "latest-pagination-controls" ? 4 : logsPerTable * tablesPerPage
+    const totalPages = Math.ceil(totalLogs / logsPerPage)
     const controlsDiv = document.getElementById(paginationId)
     if (!controlsDiv) {
       console.warn(`${paginationId} element not found`)
       return
     }
     controlsDiv.innerHTML = ""
+
+    // Add single-line class to ensure horizontal layout
+    controlsDiv.classList.add("pagination-single-line")
+
+    // Don't render pagination if there's only one page
+    if (totalPages <= 1) {
+      return
+    }
+
+    // For screen1, we want a simpler pagination that just shifts data
+    if (paginationId === "latest-pagination-controls") {
+      const prevBtn = document.createElement("button")
+      prevBtn.innerText = "«"
+      prevBtn.disabled = currentPage === 1
+      prevBtn.onclick = () => {
+        if (currentPage > 1) {
+          currentPage--
+          displayLatestLogsPage(currentPage)
+        }
+      }
+      controlsDiv.appendChild(prevBtn)
+
+      const pageInfo = document.createElement("span")
+      pageInfo.className = "pagination-info"
+      pageInfo.innerText = `Page ${currentPage} of ${totalPages}`
+      controlsDiv.appendChild(pageInfo)
+
+      const nextBtn = document.createElement("button")
+      nextBtn.innerText = "»"
+      nextBtn.disabled = currentPage === totalPages
+      nextBtn.onclick = () => {
+        if (currentPage < totalPages) {
+          currentPage++
+          displayLatestLogsPage(currentPage)
+        }
+      }
+      controlsDiv.appendChild(nextBtn)
+      return
+    }
+
+    // For other screens, use the improved pagination with page numbers
     const maxButtons = 5
-    const startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2))
+    const startPage = Math.max(1, Math.min(currentPage - Math.floor(maxButtons / 2), totalPages - maxButtons + 1))
     const endPage = Math.min(totalPages, startPage + maxButtons - 1)
 
+    // Previous page button
+    const prevBtn = document.createElement("button")
+    prevBtn.innerText = "«"
+    prevBtn.disabled = currentPage === 1
+    prevBtn.onclick = () => {
+      if (currentPage > 1) {
+        currentPage--
+        if (paginationId === "filtered-pagination-controls") {
+          displayLogsPage(currentPage, filteredLogs, "filtered-logs-container", "filtered-pagination-controls")
+        } else {
+          displayLogsPage(currentPage, allLogs.slice(4), "logs-container", "pagination-controls")
+        }
+      }
+    }
+    controlsDiv.appendChild(prevBtn)
+
+    // First page button if not visible in current range
     if (startPage > 1) {
       const firstBtn = document.createElement("button")
-      firstBtn.innerText = "«"
+      firstBtn.innerText = "1"
       firstBtn.onclick = () => {
         currentPage = 1
         if (paginationId === "filtered-pagination-controls") {
@@ -811,11 +827,21 @@ function renderPaginationControls(totalLogs, paginationId) {
         }
       }
       controlsDiv.appendChild(firstBtn)
+
+      // Add ellipsis if there's a gap
+      if (startPage > 2) {
+        const ellipsis = document.createElement("span")
+        ellipsis.innerText = "..."
+        ellipsis.className = "pagination-ellipsis"
+        controlsDiv.appendChild(ellipsis)
+      }
     }
 
+    // Page number buttons
     for (let i = startPage; i <= endPage; i++) {
       const btn = document.createElement("button")
       btn.innerText = i
+      btn.className = i === currentPage ? "active" : ""
       btn.disabled = i === currentPage
       btn.onclick = () => {
         currentPage = i
@@ -828,9 +854,18 @@ function renderPaginationControls(totalLogs, paginationId) {
       controlsDiv.appendChild(btn)
     }
 
+    // Last page button if not visible in current range
     if (endPage < totalPages) {
+      // Add ellipsis if there's a gap
+      if (endPage < totalPages - 1) {
+        const ellipsis = document.createElement("span")
+        ellipsis.innerText = "..."
+        ellipsis.className = "pagination-ellipsis"
+        controlsDiv.appendChild(ellipsis)
+      }
+
       const lastBtn = document.createElement("button")
-      lastBtn.innerText = "»"
+      lastBtn.innerText = totalPages
       lastBtn.onclick = () => {
         currentPage = totalPages
         if (paginationId === "filtered-pagination-controls") {
@@ -841,6 +876,22 @@ function renderPaginationControls(totalLogs, paginationId) {
       }
       controlsDiv.appendChild(lastBtn)
     }
+
+    // Next page button
+    const nextBtn = document.createElement("button")
+    nextBtn.innerText = "»"
+    nextBtn.disabled = currentPage === totalPages
+    nextBtn.onclick = () => {
+      if (currentPage < totalPages) {
+        currentPage++
+        if (paginationId === "filtered-pagination-controls") {
+          displayLogsPage(currentPage, filteredLogs, "filtered-logs-container", "filtered-pagination-controls")
+        } else {
+          displayLogsPage(currentPage, allLogs.slice(4), "logs-container", "pagination-controls")
+        }
+      }
+    }
+    controlsDiv.appendChild(nextBtn)
   } catch (error) {
     console.error(`Error rendering pagination controls for ${paginationId}:`, error)
     showError(
@@ -850,7 +901,7 @@ function renderPaginationControls(totalLogs, paginationId) {
   }
 }
 
-// Fetch Logs
+// Fetch Logs from dataLogs
 function fetchAllLogs() {
   console.log("Fetching all logs")
   try {
@@ -863,9 +914,10 @@ function fetchAllLogs() {
         allLogs = data
           ? Object.keys(data)
               .map((key) => ({ key, ...data[key] }))
-              .reverse()
+              .sort((a, b) => parseTimestamp(b.timestamp) - parseTimestamp(a.timestamp))
           : []
         console.log("Fetched logs:", allLogs.length)
+        updateStatusInfo()
         const activeScreen = document.querySelector(".screen.active")?.id
         if (activeScreen === "screen1") {
           displayLatestLogs()
@@ -886,8 +938,10 @@ function fetchAllLogs() {
     showError("filtered-logs-container", "Error fetching logs. Check console.")
   }
 }
+
+// Initial fetch and set interval
 fetchAllLogs()
-setInterval(fetchAllLogs, 10000)
+updateIntervalId = setInterval(fetchAllLogs, dataUpdateInterval)
 
 // Clear All Logs
 function clearAllLogs() {
@@ -961,11 +1015,9 @@ function renderCharts(filteredLogs) {
       return
     }
 
-    // Destroy existing charts
     if (barChart) barChart.destroy()
     if (doughnutChart) doughnutChart.destroy()
 
-    // Bar Chart
     barChart = new Chart(barCtx, {
       type: "bar",
       data: {
@@ -1028,7 +1080,6 @@ function renderCharts(filteredLogs) {
       },
     })
 
-    // Doughnut Chart (Voltage Distribution)
     const voltageRanges = {
       low: filteredLogs.filter((log) => log.voltage < 210).length,
       medium: filteredLogs.filter((log) => log.voltage >= 210 && log.voltage <= 220).length,
@@ -1075,7 +1126,6 @@ function renderCharts(filteredLogs) {
 document.addEventListener("DOMContentLoaded", () => {
   console.log("DOM loaded, setting up event listeners")
   try {
-    // Direct event handlers instead of relying on inline onclick attributes
     document.querySelectorAll(".nav-item").forEach((item) => {
       item.addEventListener("click", function () {
         const screenId = this.getAttribute("onclick").match(/'([^']+)'/)[1]
@@ -1083,7 +1133,6 @@ document.addEventListener("DOMContentLoaded", () => {
       })
     })
 
-    // Fix hamburger menu
     const hamburger = document.querySelector(".hamburger")
     if (hamburger) {
       hamburger.addEventListener("click", toggleNav)
@@ -1091,7 +1140,6 @@ document.addEventListener("DOMContentLoaded", () => {
       console.warn("Hamburger element not found")
     }
 
-    // Fix theme toggle
     const themeToggle = document.querySelector(".theme-toggle")
     if (themeToggle) {
       themeToggle.addEventListener("click", toggleTheme)
@@ -1099,7 +1147,6 @@ document.addEventListener("DOMContentLoaded", () => {
       console.warn("Theme toggle element not found")
     }
 
-    // Clear All Logs
     const clearButton = document.querySelector("#screen2 .btn-danger")
     if (clearButton) {
       clearButton.addEventListener("click", clearAllLogs)
@@ -1107,7 +1154,6 @@ document.addEventListener("DOMContentLoaded", () => {
       console.warn("Clear all logs button not found")
     }
 
-    // Settings Screen
     const applySettingsBtn = document.getElementById("apply-settings")
     if (applySettingsBtn) {
       applySettingsBtn.addEventListener("click", updateSettings)
@@ -1115,100 +1161,111 @@ document.addEventListener("DOMContentLoaded", () => {
       console.warn("Apply settings button not found")
     }
 
-    // Initialize settings inputs with current values
     document.getElementById("time-interval").value = dataUpdateInterval / 1000
     document.getElementById("current-interval").textContent = `${dataUpdateInterval / 1000} seconds`
 
-    // Initial Actions
     console.log("Performing initial actions")
-    updateFirebaseData()
   } catch (error) {
     console.error("Error setting up event listeners:", error)
     document.body.innerHTML =
       "<p style='text-align: center; color: red; padding: 1rem;'>Failed to initialize application. Check console.</p>"
   }
 })
+
 function downloadPDF() {
-  console.log("Initiating PDF download");
+  console.log("Initiating PDF download")
   if (filteredLogs.length === 0) {
-      showError("filter-feedback", "No data to download.");
-      return;
+    showError("filter-feedback", "No data to download.")
+    return
   }
   try {
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF();
+    const { jsPDF } = window.jspdf
+    const doc = new jsPDF()
 
-      // Add title at the top
-      const title = "Filtered Substation Logs";
-      doc.setFontSize(14);
-      doc.text(title, 14, 15); // X: 14mm, Y: 15mm from top
+    const title = "Filtered Substation Logs"
+    doc.setFontSize(14)
+    doc.text(title, 14, 15)
 
-      // Define table columns and rows
-      const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"];
-      const rows = filteredLogs.map(log => [
-          log.timestamp,
-          log.voltage,
-          log.current,
-          log.power
-      ]);
+    const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"]
+    const rows = filteredLogs.map((log) => [log.timestamp, log.voltage, log.current, log.power])
 
-      // Add table to PDF using autoTable, starting below the title
-      doc.autoTable({
-          head: [columns],
-          body: rows,
-          startY: 20, // make sure it's lower than the title's Y position
-          theme: "grid",
-          styles: { fontSize: 10 },
-          headStyles: { fillColor: [200, 200, 200] }
-      });
+    doc.autoTable({
+      head: [columns],
+      body: rows,
+      startY: 20,
+      theme: "grid",
+      styles: { fontSize: 10 },
+      headStyles: { fillColor: [200, 200, 200] },
+    })
 
-      // Save the PDF
-      doc.save("filtered_logs.pdf");
-      console.log("PDF download triggered");
+    doc.save("filtered_logs.pdf")
+    console.log("PDF download triggered")
   } catch (error) {
-      console.error("Error generating PDF:", error);
-      showError("filter-feedback", "Failed to generate PDF. Check console.");
+    console.error("Error generating PDF:", error)
+    showError("filter-feedback", "Failed to generate PDF. Check console.")
   }
 }
 
 function downloadCSV() {
-  console.log("Initiating CSV download");
+  console.log("Initiating CSV download")
   if (filteredLogs.length === 0) {
-      showError("filter-feedback", "No data to download.");
-      return;
+    showError("filter-feedback", "No data to download.")
+    return
   }
   try {
-      const title = "Filtered Substation Logs";
-      const spacer = ""; // empty line for visual gap
-      const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"];
+    const title = "Filtered Substation Logs"
+    const spacer = ""
+    const columns = ["Timestamp", "Voltage (V)", "Current (A)", "Power (W)"]
 
-      // Convert data rows to CSV string
-      const rows = filteredLogs.map(log =>
-          [log.timestamp, log.voltage, log.current, log.power].join(",")
-      );
+    const rows = filteredLogs.map((log) => [log.timestamp, log.voltage, log.current, log.power].join(","))
 
-      // Combine title, spacer, headers, and data
-      const csvContent = [
-          title,
-          spacer,
-          columns.join(","), // Header row
-          ...rows             // Data rows
-      ].join("\n");
+    const csvContent = [title, spacer, columns.join(","), ...rows].join("\n")
 
-      // Create a Blob and trigger download
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
 
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", "filtered_logs.csv");
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+    const link = document.createElement("a")
+    link.href = url
+    link.setAttribute("download", "filtered_logs.csv")
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
 
-      console.log("CSV download triggered");
+    console.log("CSV download triggered")
   } catch (error) {
-      console.error("Error generating CSV:", error);
-      showError("filter-feedback", "Failed to generate CSV. Check console.");
+    console.error("Error generating CSV:", error)
+    showError("filter-feedback", "Failed to generate CSV. Check console.")
   }
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  const style = document.createElement("style")
+  style.textContent = `
+    .pagination-ellipsis {
+      display: inline-block;
+      padding: 5px 8px;
+      margin: 0 2px;
+    }
+    
+    #pagination-controls button.active,
+    #filtered-pagination-controls button.active,
+    #latest-pagination-controls button.active {
+      background-color: var(--accent-color);
+      color: white;
+    }
+    
+    .pagination-single-line {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    
+    .pagination-info {
+      margin: 0 10px;
+      font-size: 0.9rem;
+    }
+  `
+  document.head.appendChild(style)
+})
