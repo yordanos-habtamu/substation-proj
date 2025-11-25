@@ -11,11 +11,29 @@ import os
 # Initialize Firebase
 # Get the directory where this script is located
 script_dir = os.path.dirname(os.path.abspath(__file__))
-cred_path = os.path.join(script_dir, 'mini-data-mang-2-firebase-adminsdk-fbsvc-87ba08bdde.json')
-cred = credentials.Certificate(cred_path)
-firebase_admin.initialize_app(cred, {
-    'databaseURL': 'https://substation-2bfd3-default-rtdb.firebaseio.com/' 
-})
+cred_path = os.path.join(script_dir, 'firebase-credentials.json')
+
+# Check if credentials file exists
+if not os.path.exists(cred_path):
+    print("ERROR: Firebase credentials file not found!")
+    print(f"Expected location: {cred_path}")
+    print("\nPlease follow these steps:")
+    print("1. Go to Firebase Console → Project Settings → Service Accounts")
+    print("2. Click 'Generate New Private Key'")
+    print("3. Save the file as 'firebase-credentials.json' in the blink folder")
+    print("4. See README.md for detailed instructions")
+    exit(1)
+
+try:
+    cred = credentials.Certificate(cred_path)
+    firebase_admin.initialize_app(cred, {
+        'databaseURL': 'https://substation-2bfd3-default-rtdb.firebaseio.com/' 
+    })
+    print("Successfully connected to Firebase!")
+except Exception as e:
+    print(f"ERROR: Failed to initialize Firebase: {e}")
+    print("Please check your firebase-credentials.json file and database URL")
+    exit(1)
 
 # References to Firebase Realtime Database nodes
 substation_ref = db.reference('Substation')
